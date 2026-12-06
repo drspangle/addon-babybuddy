@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2.11.0-dev.2
+
+- Adds per-user visibility for activities and measurements, including baths.
+- Keeps native bath tracking and the existing development storage.
+
 ## 2.11.0-dev.1
 
 - Adds bath tracking from the Baby Buddy application fork.

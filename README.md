@@ -3,7 +3,7 @@
 A development add-on for [drspangle/babybuddy](https://github.com/drspangle/babybuddy).
 Baby Buddy Dev can run alongside the upstream Baby Buddy add-on. Its slug is
 `baby_buddy_dev`, and Supervisor gives it its own persistent database, media,
-and secret key under `/data`. Builds are published for `amd64` and `aarch64`.
+and secret key under `/data`. It includes native bath tracking and per-user feature visibility. Builds are published for `amd64` and `aarch64`.
 
 ## Install
 
@@ -16,10 +16,13 @@ and secret key under `/data`. Builds are published for `amd64` and `aarch64`.
    the Dev app's `8000/tcp` setting. Leave `INGRESS_USER` blank when using a
    direct network port. See the [add-on configuration](babybuddy/DOCS.md).
 4. For sensors and actions, use the [HACS integration fork](https://github.com/drspangle/baby_buddy_homeassistant).
-   Point its Baby Buddy connection at the Dev host and port. The upstream
+   For Dev testing, configure a test Home Assistant instance with the Dev
+   host and port. The upstream
    and fork integrations share the `babybuddy` domain and installation
    directory. Use one integration package and keep the existing config entry
-   if you are replacing the package.
+   if you are replacing the package against the same server. To switch
+   servers, record the previous connection and either retarget a stable proxy
+   URL or re-add the integration with the new host and port.
 
 ## Back up, migrate and roll back
 
