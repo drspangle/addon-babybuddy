@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2.11.0-dev.1
+
+- Adds bath tracking from the Baby Buddy application fork.
+- Runs in a separate Supervisor volume as Baby Buddy Dev.
+- Publishes tested amd64 and aarch64 images on GHCR.
+
 ## 2.10.0
 ### ⬆️ Updated
 - Bumps bundled Baby Buddy to [2.10.0](https://github.com/babybuddy/babybuddy/releases/tag/v2.10.0) (from 2.9.2).

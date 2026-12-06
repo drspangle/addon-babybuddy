@@ -1,6 +1,6 @@
-# Home Assistant Add-on: Baby Buddy
+# Home Assistant Add-on: Baby Buddy Dev
 
-[BabyBuddy](https://github.com/babybuddy/babybuddy), wrapped into a Home Assistant addon
+[Baby Buddy](https://github.com/drspangle/babybuddy) with bath tracking. See the [installation, backup, and migration guide](https://github.com/drspangle/addon-babybuddy).
 
 ## Config Options
 
