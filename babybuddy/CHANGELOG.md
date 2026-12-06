@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2.11.0-dev.5
+
+- Hides site-disabled activities and measurements from the dashboard, menus, and report list.
+- Keeps existing records readable through the timeline, direct links, and API.
+
 ## 2.11.0-dev.4
 
 - Adds **Site → Settings → Feature controls** for superusers.
