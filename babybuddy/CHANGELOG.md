@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2.11.0-dev.3
+
+- Uses the Last Pumping color treatment and the standard activity card layout for Last Bath.
+- Uses a monochrome bathtub glyph from Baby Buddy’s icon font on the dashboard, menus and timeline.
+
 ## 2.11.0-dev.2
 
 - Adds per-user visibility for activities and measurements, including baths.
