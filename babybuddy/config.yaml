@@ -1,11 +1,11 @@
 ---
-name: Baby Buddy
-version: 2.11.0
+name: Baby Buddy Dev
+version: 2.11.0-dev.1
 homeassistant: 2023.6.2
-slug: baby_buddy
-image: "ottpeterr/image-{arch}-babybuddy"
-description: Track sleep, feedings, diaper changes, tummy time and more!
-url: https://github.com/OttPeterR/addon-babybuddy
+slug: baby_buddy_dev
+image: ghcr.io/drspangle/babybuddy-dev
+description: Development release of Baby Buddy with bath tracking and separate storage.
+url: https://github.com/drspangle/addon-babybuddy
 arch:
   - aarch64
   - amd64

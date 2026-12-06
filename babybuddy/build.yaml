@@ -1,4 +1,4 @@
 ---
 build_from:
-  aarch64: ghcr.io/hassio-addons/base:21.0.5
-  amd64: ghcr.io/hassio-addons/base:21.0.5
+  aarch64: docker.io/ottpeterr/image-aarch64-babybuddy@sha256:d0e3cf9e6b9ecb14f3673ef2859231b937fdfffbab4e7a68e4b8b270a76913cb
+  amd64: docker.io/ottpeterr/image-amd64-babybuddy@sha256:091083acce71cd092e8aff5467ffde2387a5928859605acd65b70ae4626fadab

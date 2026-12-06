@@ -1,120 +1,32 @@
-ARG BUILD_FROM=ghcr.io/hassio-addons/base:21.0.5
-# hadolint ignore=DL3006
+# Upstream add-on runtime (OS packages, Supervisor tooling, Python and Nginx).
+ARG BUILD_FROM=docker.io/ottpeterr/image-amd64-babybuddy@sha256:091083acce71cd092e8aff5467ffde2387a5928859605acd65b70ae4626fadab
 FROM ${BUILD_FROM}
 
-# Optional: BABYBUDDY_GIT_REF + BABYBUDDY_GIT_URL clone that ref instead of the
-# v2.10.0 tarball (build.yaml `args` or docker --build-arg). Leave unset for release builds.
-ARG BABYBUDDY_GIT_REF=
-ARG BABYBUDDY_GIT_URL=https://github.com/babybuddy/babybuddy.git
+ARG BABYBUDDY_REVISION=fbd00f8b1cd2685f55a834d8e7c07c9f83fdde86
+ARG BABYBUDDY_ARCHIVE_SHA256=850416a14b5942126cf5aac2b737e914a9b6d2afe593441a2d793900c093fe86
+ARG BUILD_ARCH
+ARG BUILD_VERSION
 
-VOLUME ["/run"]
+ADD --checksum=sha256:${BABYBUDDY_ARCHIVE_SHA256} https://codeload.github.com/drspangle/babybuddy/tar.gz/${BABYBUDDY_REVISION} /tmp/babybuddy.tar.gz
 
-# Set shell
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN rm -rf /app/babybuddy \
+  && mkdir -p /app/babybuddy \
+  && tar -xzf /tmp/babybuddy.tar.gz -C /app/babybuddy --strip-components=1 \
+  && rm /tmp/babybuddy.tar.gz \
+  && python3 -m venv --without-pip /opt/babybuddy-venv \
+  && python3 -m pip --python /opt/babybuddy-venv/bin/python3 install \
+       --no-cache-dir --only-binary=:all: --no-deps -r /app/babybuddy/requirements.txt \
+  && python3 -m pip --python /opt/babybuddy-venv/bin/python3 check
 
-RUN \
-  if [[ -n "${BABYBUDDY_GIT_REF}" ]]; then \
-    apk add --no-cache git && \
-    echo "**** cloning babybuddy (${BABYBUDDY_GIT_REF}) ****" && \
-    git clone --branch "${BABYBUDDY_GIT_REF}" --depth 1 "${BABYBUDDY_GIT_URL}" /tmp/babybuddy-src && \
-    mkdir -p /app/babybuddy && \
-    cp -a /tmp/babybuddy-src/. /app/babybuddy/ && \
-    rm -rf /tmp/babybuddy-src && \
-    apk del --no-cache git; \
-  else \
-    echo "**** downloading babybuddy v2.11.0 tarball ****" && \
-    curl -o \
-    /tmp/babybuddy.tar.gz -L \
-    "https://github.com/babybuddy/babybuddy/archive/refs/tags/v2.11.0.tar.gz" && \
-    mkdir -p /app/babybuddy && \
-    tar xf \
-    /tmp/babybuddy.tar.gz -C \
-    /app/babybuddy --strip-components=1; \
-  fi
-
-# hadolint ignore=DL3003
-RUN apk upgrade --no-cache && apk add --no-cache musl libcrypto3 libssl3
-
-# hadolint ignore=DL3003
-RUN \
-  echo "**** install build packages ****" && \
-  apk add --no-cache --virtual=build-dependencies \
-  build-base \
-  curl \
-  jpeg-dev \
-  libffi-dev \
-  libxml2-dev \
-  libxslt-dev \
-  mariadb-dev \
-  postgresql-dev \
-  python3-dev \
-  zlib-dev
-
-# hadolint ignore=DL3003
-RUN \
-  echo "**** install runtime packages ****" && \
-  apk add --no-cache \
-  jpeg \
-  libffi \
-  libpq \
-  libxml2 \
-  libxslt \
-  mariadb-connector-c \
-  py3-mysqlclient \
-  py3-pip \
-  python3 \
-  nginx \
-  rust \
-  cargo
-
-# Define PATH_MAX before including necessary headers
-RUN echo '#define PATH_MAX 4096' >> /usr/include/limits.h
-
-# Install dependencies
-RUN echo "**** installing ****" && \
-  cd /app/babybuddy && \
-  pip3 install -U --no-cache-dir pip && \
-  CFLAGS="-DPATH_MAX=4096" pip install -U --ignore-installed --prefer-binary -r requirements.txt && \
-  pip install -U --no-cache-dir https://github.com/zachfeldman/babybuddy-books/archive/refs/heads/main.tar.gz
-
-RUN \
-  echo "**** cleanup ****" && \
-  apk del --purge \
-  build-dependencies && \
-  rm -rf \
-  /etc/nginx \
-  /opt/build \
-  /opt/index.html \
-  /opt/package.sh \
-  /opt/src \
-  /opt/static \
-  /opt/stylesheets \
-  /opt/.[!.]* \
-  /opt/*.md \
-  /opt/nodemon.json \
-  /opt/kustomization.yaml \
-  /opt/kubernetes \
-  /opt/docker \
-  /opt/docs \
-  /root/.cache \
-  /root/.config \
-  /root/.npmrc \
-  /root/.node-gyp \
-  /root/.npm \
-  /tmp/.[!.]* \
-  /tmp/* \
-  /usr/lib/node_modules \
-  /usr/local/share/.cache
+ENV PATH="/opt/babybuddy-venv/bin:${PATH}"
 
 COPY root /
 
-# Build arguments
-ARG BUILD_VERSION
-
-# Labels
-LABEL \
-  io.hass.name="${BUILD_NAME}" \
-  io.hass.description="${BUILD_DESCRIPTION}" \
-  io.hass.arch="${BUILD_ARCH}" \
+LABEL io.hass.name="Baby Buddy Dev" \
+  io.hass.description="Development build of Baby Buddy with separate storage" \
   io.hass.type="addon" \
-  io.hass.version=${BUILD_VERSION}
+  io.hass.arch="${BUILD_ARCH}" \
+  io.hass.version="${BUILD_VERSION}" \
+  org.opencontainers.image.source="https://github.com/drspangle/addon-babybuddy" \
+  org.opencontainers.image.description="Home Assistant development add-on for Baby Buddy" \
+  io.babybuddy.source.revision="${BABYBUDDY_REVISION}"

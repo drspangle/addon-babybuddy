@@ -1,6 +1,8 @@
 #!/command/with-contenv bashio
 # shellcheck shell=bash
 
+set -euo pipefail
+
 # CSRF_TRUSTED_ORIGINS must fail in cont-init (once), not in services.d/run — otherwise
 # s6-supervise restarts the service in a loop on bashio::exit.nok.
 
@@ -36,26 +38,17 @@ if babybuddy_csrf_option_present "${csrf_raw}"; then
     babybuddy_csrf_require_valid_schemes "${csrf_raw}"
 fi
 
-mkdir -p /config/{data,media}
-rm -rf /app/babybuddy/{data,media}
-#ln -s /config/data /app/babybuddy/data
-#ln -s /config/media /app/babybuddy/media
-
+# Supervisor mounts a separate persistent /data volume for each add-on slug.
 mkdir -p /data/{data,media}
-ln -s /data/data /config/data
+rm -rf /app/babybuddy/{data,media}
 ln -s /data/data /app/babybuddy/data
-ln -s /data/media /config/media
 ln -s /data/media /app/babybuddy/media
 
-# Django SECRET_KEY must live on the Supervisor persistent volume (/data), not under
-# /config (often ephemeral). A new key every start breaks sessions and CSRF cookies.
 secret_key_file="/data/.secretkey"
-if [ -f "/config/.secretkey" ] && [ ! -f "${secret_key_file}" ]; then
-    mv /config/.secretkey "${secret_key_file}"
-fi
 cd /app/babybuddy || exit
 if [ ! -f "${secret_key_file}" ]; then
     echo "**** No secret key found, generating one ****"
+    umask 077
     python3 manage.py shell -c 'from django.core.management import utils; print(utils.get_random_secret_key())' \
         | tr -d '\n' > "${secret_key_file}"
 fi
@@ -68,6 +61,3 @@ export \
 python3 manage.py collectstatic --noinput
 python3 manage.py createcachetable
 python3 manage.py migrate --noinput
-
-chown -R root:root \
-    /config

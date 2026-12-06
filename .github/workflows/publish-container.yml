@@ -1,43 +1,121 @@
-name: "Publish Container"
+name: Build and publish Baby Buddy Dev
 
 on:
-  release:
-    types: [published]
+  pull_request:
+    paths:
+      - babybuddy/**
+      - .github/workflows/publish-container.yml
+  push:
+    branches: [main, 'deployment/**']
+    tags: ['v*']
+    paths:
+      - babybuddy/**
+      - .github/workflows/publish-container.yml
   workflow_dispatch:
 
-jobs:
-  aarch64:
-    runs-on: ubuntu-latest
-    steps:
-      - name: DockerHub
-        uses: docker/login-action@v2
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Checkout Code
-        uses: actions/checkout@v3
-      - name: Publish Container (aarch64)
-        uses: home-assistant/builder@master
-        with:
-          args: |
-            --aarch64 \
-            --target babybuddy \
-            --docker-hub ottpeterr
+permissions:
+  contents: read
 
-  amd64:
-    runs-on: ubuntu-latest
+env:
+  IMAGE: ghcr.io/drspangle/babybuddy-dev
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      version: ${{ steps.config.outputs.version }}
     steps:
-      - name: DockerHub
-        uses: docker/login-action@v2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Read the add-on version and base image
+        id: config
+        env:
+          APP_ARCH: ${{ matrix.arch }}
+        run: |
+          version=$(sed -n 's/^version: //p' babybuddy/config.yaml)
+          base=$(sed -n "s/^  ${APP_ARCH}: //p" babybuddy/build.yaml)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+$ ]]
+          [[ "$base" == *@sha256:* ]]
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Git tag and config.yaml version must match."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Build for ${{ matrix.arch }}
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Checkout Code
-        uses: actions/checkout@v3
-      - name: Publish Container (amd64)
-        uses: home-assistant/builder@master
+          context: babybuddy
+          platforms: ${{ matrix.platform }}
+          load: true
+          tags: ${{ env.IMAGE }}:${{ steps.config.outputs.version }}-${{ matrix.arch }}
+          build-args: |
+            BUILD_FROM=${{ steps.config.outputs.base }}
+            BUILD_ARCH=${{ matrix.arch }}
+            BUILD_VERSION=${{ steps.config.outputs.version }}
+
+      - name: Verify startup scripts and bath tracking
+        env:
+          TAG: ${{ steps.config.outputs.version }}-${{ matrix.arch }}
+        run: |
+          docker run --rm --entrypoint /bin/bash "$IMAGE:$TAG" -ec '
+            bash -n /etc/cont-init.d/babybuddy.sh
+            bash -n /etc/services.d/babybuddy/run
+            cd /app/babybuddy
+            export DATABASE_URL=sqlite:////tmp/babybuddy-smoke.sqlite3
+            export DJANGO_SETTINGS_MODULE=babybuddy.settings.homeassistant
+            export SECRET_KEY=ci-synthetic-secret
+            python3 manage.py createcachetable
+            python3 manage.py migrate --noinput
+            python3 manage.py check
+            python3 manage.py test core.tests.test_bath --settings=babybuddy.settings.test
+          '
+
+      - name: Authenticate to GHCR
+        if: github.repository == 'drspangle/addon-babybuddy' && github.ref_type == 'tag'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
-          args: |
-            --amd64 \
-            --target babybuddy \
-            --docker-hub ottpeterr
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the tested image
+        if: github.repository == 'drspangle/addon-babybuddy' && github.ref_type == 'tag'
+        env:
+          TAG: ${{ steps.config.outputs.version }}-${{ matrix.arch }}
+        run: docker push "$IMAGE:$TAG"
+
+  publish:
+    if: github.repository == 'drspangle/addon-babybuddy' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the multi-architecture release
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" \
+            "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-aarch64"
+          docker buildx imagetools inspect "$IMAGE:$VERSION"
