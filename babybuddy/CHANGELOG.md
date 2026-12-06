@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2.11.0-dev.4
+
+- Adds **Site → Settings → Feature controls** for superusers.
+- Makes disabled activities read-only across the app, Django admin, and API while preserving activity history.
+
 ## 2.11.0-dev.3
 
 - Uses the Last Pumping color treatment and the standard activity card layout for Last Bath.

@@ -68,7 +68,7 @@ jobs:
             BUILD_ARCH=${{ matrix.arch }}
             BUILD_VERSION=${{ steps.config.outputs.version }}
 
-      - name: Verify startup scripts, baths and feature visibility
+      - name: Verify startup scripts, baths and feature settings
         env:
           TAG: ${{ steps.config.outputs.version }}-${{ matrix.arch }}
         run: |
@@ -82,7 +82,7 @@ jobs:
             python3 manage.py createcachetable
             python3 manage.py migrate --noinput
             python3 manage.py check
-            python3 manage.py test core.tests.test_bath babybuddy.tests.test_feature_visibility --settings=babybuddy.settings.test
+            python3 manage.py test core.tests.test_bath babybuddy.tests.test_feature_visibility babybuddy.tests.tests_site_feature_controls --settings=babybuddy.settings.test
           '
 
       - name: Authenticate to GHCR

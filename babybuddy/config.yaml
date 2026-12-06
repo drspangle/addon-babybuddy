@@ -1,6 +1,6 @@
 ---
 name: Baby Buddy Dev
-version: 2.11.0-dev.3
+version: 2.11.0-dev.4
 homeassistant: 2023.6.2
 slug: baby_buddy_dev
 image: ghcr.io/drspangle/babybuddy-dev
